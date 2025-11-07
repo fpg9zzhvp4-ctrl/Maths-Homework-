@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Math Quiz</title>
+<style>
+:root {
+  --primary: royalblue;
+  --correct: #4caf50;
+  --wrong: #e74c3c;
+  --highlight: #3498db;
+}
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  background: #f4f6fa;
+  text-align: center;
+  margin: 0;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+h1 { font-size: 1.8rem; margin-bottom: 10px; }
+#timer, #score { font-weight: 600; margin: 8px 0; font-size: 1.2rem; display:none; }
+#question { font-size: 2rem; margin: 20px 0; color: #222; }
+#choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(60px, 1fr));
+  gap: 10px;
+  width: 100%;
+  max-width: 400px;
+  margin: 0 auto;
+}
+button.number {
+  padding: 14px;
+  font-size: 1.2rem;
+  border: none;
+  border-radius: 10px;
+  background-color: var(--primary);
+  color: white;
+  cursor: pointer;
+  transition: transform 0.1s, background-color 0.2s;
+}
+button.number:active { transform: scale(0.95); }
+button.number.selected { background-color: var(--highlight); }
+
+#actionButtons {
+  margin-top: 15px;
+  display: flex;
+  justify-content: center;
+  gap: 20px;
+  flex-wrap: wrap;
+  margin-bottom: 40px;
+}
+button.action {
+  padding: 12px 20px;
+  font-size: 1.2rem;
+  border: none;
+  border-radius: 10px;
+  color: white;
+  cursor: pointer;
+}
+#enterBtn { background-color: #4caf50; display: none; }
+#clearBtn { background-color: #e74c3c; display: none; }
+#result {
+  margin-top: 20px;
+  font-size: 1.4rem;
+  font-weight: 600;
+  height: 30px;
+}
+
+#endActions { display: none; margin-top: 30px; }
+#restart, #returnMenu {
+  margin: 10px;
+  padding: 16px 30px;
+  font-size: 1.4rem;
+  border: none;
+  border-radius: 10px;
+  background-color: #555;
+  color: white;
+  cursor: pointer;
+  min-width: 200px;
+}
+
+.weekBtn, #resetScores {
+  margin-top: 20px;
+  padding: 16px 30px;
+  font-size: 1.4rem;
+  border: none;
+  border-radius: 10px;
+  background-color: #555;
+  color: white;
+  cursor: pointer;
+  min-width: 200px;
+  display: inline-block;
+}
+#resetScores { background-color: #c0392b; }
+
+#countdown {
+  font-size: 4rem;
+  font-weight: bold;
+  margin-top: 60px;
+  color: var(--primary);
+  display: none;
+  opacity: 0;
+  animation: fade 0.8s ease-in-out;
+}
+@keyframes fade {
+  0% { opacity: 0; transform: scale(0.8); }
+  50% { opacity: 1; transform: scale(1.2); }
+  100% { opacity: 0; transform: scale(1); }
+}
+/* Confetti style */
+.confetti {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  background-color: red;
+  opacity: 0.9;
+  pointer-events: none;
+  z-index: 9999;
+  animation: confetti-fall 1s forwards;
+}
+@keyframes confetti-fall {
+  0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+  100% { transform: translateY(300px) rotate(360deg); opacity: 0; }
+}
+#weekSummary {
+  margin-top: 30px;
+  font-size: 1rem;
+  text-align: left;
+}
+
+/* Time's Up screen */
+#timeUpScreen { display:none; margin-top:50px; }
+#timeUpScreen button { margin-top:20px; padding:14px 28px; font-size:1.2rem; border:none; border-radius:10px; background:#555; color:white; cursor:pointer; min-width:150px; }
+</style>
+</head>
+<body>
+
+<h1>Math Quiz</h1>
+<div id="menu">
+  <p>Select a week:</p>
+  <button class="weekBtn" data-week="1">Week 1</button>
+  <button class="weekBtn" data-week="2">Week 2</button>
+  <button class="weekBtn" data-week="3">Week 3</button>
+  <button class="weekBtn" data-week="4">Week 4</button>
+  <div id="weekSummary"></div>
+  <button id="resetScores">Reset All Scores</button>
+</div>
+
+<div id="timer">Time: 20</div>
+<div id="score">Score: 0</div>
+<div id="countdown"></div>
+<div id="question"></div>
+<div id="choices"></div>
+<div id="actionButtons">
+  <button id="enterBtn" class="action">Enter</button>
+  <button id="clearBtn" class="action">Clear</button>
+</div>
+<div id="result"></div>
+
+<!-- End-of-quiz buttons -->
+<div id="endActions">
+  <button id="restart">Start Again</button>
+  <button id="returnMenu">Return to Menu</button>
+</div>
+
+<!-- Time's Up screen -->
+<div id="timeUpScreen">
+  <h2>⏰ Time's Up!</h2>
+  <button id="timeUpOk">OK</button>
+</div>
+
+<script>
+const weekOrders = { 1:[1,2,4,3,5], 2:[2,1,4,5,3], 3:[1,2,5,3,4], 4:[2,1,5,4,3] };
+const questionsMap = { 1:{question:"1 + 1", answer:2}, 2:{question:"2 + 2", answer:4}, 3:{question:"3 + 3", answer:6}, 4:{question:"4 + 4", answer:8}, 5:{question:"5 + 5", answer:10} };
+
+let currentWeek = 1, questions = [], index = 0, score = 0, time = 20, timer, selectedAnswer = null;
+
+const menu = document.getElementById("menu"), qElem = document.getElementById("question"),
+cElem = document.getElementById("choices"), timerElem = document.getElementById("timer"),
+scoreElem = document.getElementById("score"), resultElem = document.getElementById("result"),
+restartBtn = document.getElementById("restart"), countdownElem = document.getElementById("countdown"),
+enterBtn = document.getElementById("enterBtn"), clearBtn = document.getElementById("clearBtn"),
+returnMenuBtn = document.getElementById("returnMenu"), resetScoresBtn = document.getElementById("resetScores"),
+endActionsDiv = document.getElementById("endActions"),
+timeUpScreen = document.getElementById("timeUpScreen"),
+timeUpOkBtn = document.getElementById("timeUpOk");
+
+document.querySelectorAll(".weekBtn").forEach(btn => { btn.addEventListener("click", () => { currentWeek = parseInt(btn.dataset.week); startQuiz(); }); });
+enterBtn.addEventListener("click", submitAnswer); clearBtn.addEventListener("click", clearSelection);
+restartBtn.addEventListener("click", restartQuiz); returnMenuBtn.addEventListener("click", showMenu);
+
+resetScoresBtn.addEventListener("click", () => {
+  if(confirm("Are you sure you want to reset all scores?")){
+    for(let w=1;w<=4;w++){ localStorage.removeItem(`week${w}-best`); }
+    updateWeekSummary();
+  }
+});
+
+timeUpOkBtn.addEventListener("click", () => {
+  timeUpScreen.style.display = "none";
+  endQuiz();
+});
+
+function showMenu() {
+  clearInterval(timer);
+  endActionsDiv.style.display = "none";
+  timeUpScreen.style.display = "none";
+  menu.style.display = "block"; qElem.textContent = ""; cElem.innerHTML = ""; countdownElem.style.display = "none";
+  enterBtn.style.display = "none"; clearBtn.style.display = "none";
+  timerElem.style.display = "none"; scoreElem.style.display = "none";
+  resultElem.textContent = "";
+  updateWeekSummary();
+}
+
+function updateWeekSummary() {
+  const summaryDiv = document.getElementById("weekSummary");
+  summaryDiv.innerHTML = "";
+  for(let w=1; w<=4; w++){
+    const best = getBestScore(w);
+    let text = best ? `Best Score ${best.score}/5, Time Remaining ${best.time}s` : `Not played yet`;
+
+    const container = document.createElement("div");
+    container.style.marginBottom = "10px";
+    
+    const p = document.createElement("span");
+    p.textContent = `Week ${w}: ${text} `;
+
+    const resetBtn = document.createElement("button");
+    resetBtn.textContent = "Reset Week";
+    resetBtn.style.marginLeft = "10px";
+    resetBtn.style.padding = "6px 12px";
+    resetBtn.style.fontSize = "1rem";
+    resetBtn.style.borderRadius = "6px";
+    resetBtn.style.border = "none";
+    resetBtn.style.backgroundColor = "#c0392b";
+    resetBtn.style.color = "white";
+    resetBtn.style.cursor = "pointer";
+
+    resetBtn.addEventListener("click", () => {
+      if(confirm(`Reset score for Week ${w}?`)){
+        localStorage.removeItem(`week${w}-best`);
+        updateWeekSummary();
+      }
+    });
+
+    container.appendChild(p);
+    container.appendChild(resetBtn);
+    summaryDiv.appendChild(container);
+  }
+}
+
+function startQuiz() {
+  endActionsDiv.style.display = "none";
+  timeUpScreen.style.display = "none";
+  menu.style.display="none"; questions = weekOrders[currentWeek].map(n=>questionsMap[n]);
+  index=0; score=0; time=20; selectedAnswer=null;
+  timerElem.style.display="block"; scoreElem.style.display="block";
+  timerElem.textContent=`Time: ${time}`; scoreElem.textContent=`Score: ${score}`; resultElem.textContent="";
+  cElem.innerHTML=""; qElem.textContent=""; clearInterval(timer);
+  startCountdown();
+}
+
+function startCountdown() {
+  let count=3; countdownElem.style.display="block"; showCountdownNumber(count);
+  const countdownTimer = setInterval(()=>{
+    count--; if(count>0) showCountdownNumber(count); else{
+      clearInterval(countdownTimer); showCountdownNumber("Go!",true);
+      setTimeout(()=>{ 
+        countdownElem.style.display="none"; 
+        beginQuestions(); 
+        // Speak first question after countdown
+        speakQuestion(questions[index].question + " equals ?");
+      },700);
+    }
+  },1000);
+}
+
+function showCountdownNumber(number,go=false){
+  countdownElem.textContent=number; countdownElem.style.animation="none"; countdownElem.offsetHeight; countdownElem.style.animation="fade 0.8s ease-in-out";
+}
+
+function beginQuestions() {
+  showQuestion();  
+  timer = setInterval(()=>{ 
+    time--; timerElem.textContent=`Time: ${time}`; 
+    if(time <= 0){ 
+      clearInterval(timer); 
+      enterBtn.style.display="none"; clearBtn.style.display="none"; 
+      document.querySelectorAll(".number").forEach(b=>b.disabled=true);
+
+      qElem.textContent = ""; cElem.innerHTML = ""; resultElem.textContent = "";
+      timeUpScreen.style.display = "block";
+    } 
+  },1000);
+}
+
+function showQuestion() {
+  const q = questions[index];
+  qElem.textContent = q.question + " = ?";
+  cElem.innerHTML=""; selectedAnswer=null;
+  enterBtn.style.display="inline-block"; clearBtn.style.display="inline-block";
+  enterBtn.disabled = false; clearBtn.disabled = false;
+
+  for(let i=1;i<=10;i++){
+    const btn=document.createElement("button");
+    btn.textContent=i;
+    btn.classList.add("number");
+    btn.disabled=false;
+    btn.addEventListener("click",()=>selectAnswer(i,btn));
+    cElem.appendChild(btn);
+  }
+  resultElem.textContent="";
+}
+
+function selectAnswer(choice,btn){
+  selectedAnswer=choice; document.querySelectorAll(".number").forEach(b=>b.classList.remove("selected")); btn.classList.add("selected");
+}
+
+function clearSelection(){ selectedAnswer=null; document.querySelectorAll(".number").forEach(b=>b.classList.remove("selected")); }
+
+function submitAnswer(){
+  if(selectedAnswer===null){ resultElem.textContent="Please select an answer first!"; return; }
+  const q = questions[index];
+  if(selectedAnswer===q.answer){
+    score++; scoreElem.textContent=`Score: ${score}`; showConfetti();
+    resultElem.textContent="✅ Correct!"; setTimeout(nextQuestion,500);
+  } else { resultElem.textContent="❌ Try again!"; clearSelection(); speakQuestion(q.question+" equals ?"); }
+}
+
+function nextQuestion(){
+  if(index<questions.length-1){ index++; showQuestion(); speakQuestion(questions[index].question+" equals ?"); } else { endQuiz(); }
+}
+
+function endQuiz(){
+  clearInterval(timer); saveBestScore(currentWeek, score, time); updateWeekSummary();
+  qElem.textContent="🎉 All done!"; cElem.innerHTML=""; resultElem.textContent=`Final Score: ${score} / ${questions.length}`;
+  enterBtn.style.display="none"; clearBtn.style.display="none";
+  endActionsDiv.style.display="block";
+}
+
+// Confetti
+function showConfetti(){ const colors=['#e74c3c','#f1c40f','#2ecc71','#3498db','#9b59b6','#e67e22'];
+for(let i=0;i<20;i++){ const conf=document.createElement('div'); conf.className='confetti'; conf.style.backgroundColor=colors[Math.floor(Math.random()*colors.length)];
+conf.style.left=Math.random()*window.innerWidth+'px'; conf.style.top=Math.random()*50+'px'; conf.style.width=conf.style.height=Math.random()*8+5+'px';
+document.body.appendChild(conf); setTimeout(()=>conf.remove(),1000); }}
+
+// Speech
+function speakQuestion(text){ if('speechSynthesis' in window){ const utterance=new SpeechSynthesisUtterance(text); utterance.lang='en-US'; speechSynthesis.speak(utterance); }}
+
+// Local Storage
+function saveBestScore(week,score,timeRemaining){
+  const key=`week${week}-best`; const existing=JSON.parse(localStorage.getItem(key));
+  if(!existing || score>existing.score || (score===existing.score && timeRemaining>existing.time)){
+    localStorage.setItem(key, JSON.stringify({score:score, time:timeRemaining}));
+  }
+}
+function getBestScore(week){ return JSON.parse(localStorage.getItem(`week${week}-best`)) || null; }
+
+function restartQuiz(){ clearInterval(timer); startQuiz(); }
+
+updateWeekSummary();
+</script>
+</body>
+</html>
